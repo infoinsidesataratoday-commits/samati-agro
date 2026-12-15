@@ -1,0 +1,350 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Connectivity probe
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // --- Primitive & Identity Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedSuperAdmin() {
+      return isVerified() && request.auth.token.email == 'info.insidesataratoday@gmail.com';
+    }
+
+    function roleDocExists() {
+      return isVerified() && exists(/databases/$(database)/documents/roles/$(request.auth.uid));
+    }
+
+    function roleDocData() {
+      return get(/databases/$(database)/documents/roles/$(request.auth.uid)).data;
+    }
+
+    function isSuperAdmin() {
+      return isBootstrappedSuperAdmin() || (
+        roleDocExists() &&
+        roleDocData().active == true &&
+        roleDocData().role == 'super_admin'
+      );
+    }
+
+    function isEditorOrAbove() {
+      return isSuperAdmin() || (
+        roleDocExists() &&
+        roleDocData().active == true &&
+        roleDocData().role in ['super_admin', 'editor']
+      );
+    }
+
+    function isStaff() {
+      return isSuperAdmin() || (
+        roleDocExists() &&
+        roleDocData().active == true &&
+        roleDocData().role in ['super_admin', 'editor', 'reviewer']
+      );
+    }
+
+    function isSafeUrlOrPath(val) {
+      return val is string && val.size() <= 500 && (
+        val == '' ||
+        val.matches('^/[^/].*') ||
+        val.matches('^https://.*') ||
+        val.matches('^http://.*')
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidPage(data) {
+      return data.keys().hasAll(['slug', 'title', 'subtitle', 'heroDescription', 'bodyText', 'highlights', 'updatedAt', 'updatedBy']) &&
+        data.keys().hasOnly(['slug', 'title', 'subtitle', 'heroDescription', 'bodyText', 'highlights', 'updatedAt', 'updatedBy']) &&
+        data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 64 && data.slug.matches('^[a-z0-9\\-]+$') &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+        data.subtitle is string && data.subtitle.size() <= 260 &&
+        data.heroDescription is string && data.heroDescription.size() <= 800 &&
+        data.bodyText is string && data.bodyText.size() <= 8000 &&
+        data.highlights is list && data.highlights.size() <= 10 &&
+        (data.highlights.size() == 0 || data.highlights[0] is string) &&
+        data.updatedAt is timestamp &&
+        data.updatedBy is string && data.updatedBy.size() <= 128;
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['slug', 'name', 'description', 'sortOrder', 'imageUrl', 'updatedAt']) &&
+        data.keys().hasOnly(['slug', 'name', 'description', 'sortOrder', 'imageUrl', 'updatedAt']) &&
+        data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 64 && data.slug.matches('^[a-z0-9\\-]+$') &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+        data.description is string && data.description.size() <= 500 &&
+        data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 999 &&
+        isSafeUrlOrPath(data.imageUrl) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'slug', 'name', 'categoryId', 'categoryName', 'shortDescription', 'fullDescription',
+          'originNote', 'packagingOptions', 'shelfLife', 'hsCodeNote', 'modelType',
+          'accentColor', 'imageUrl', 'featured', 'status', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'slug', 'name', 'categoryId', 'categoryName', 'shortDescription', 'fullDescription',
+          'originNote', 'packagingOptions', 'shelfLife', 'hsCodeNote', 'modelType',
+          'accentColor', 'imageUrl', 'featured', 'status', 'updatedAt'
+        ]) &&
+        data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 80 && data.slug.matches('^[a-z0-9\\-]+$') &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 140 &&
+        data.categoryId is string && data.categoryId.size() >= 1 && data.categoryId.size() <= 64 &&
+        data.categoryName is string && data.categoryName.size() >= 2 && data.categoryName.size() <= 100 &&
+        data.shortDescription is string && data.shortDescription.size() <= 400 &&
+        data.fullDescription is string && data.fullDescription.size() <= 4000 &&
+        data.originNote is string && data.originNote.size() <= 200 &&
+        data.packagingOptions is list && data.packagingOptions.size() <= 12 &&
+        (data.packagingOptions.size() == 0 || data.packagingOptions[0] is string) &&
+        data.shelfLife is string && data.shelfLife.size() <= 120 &&
+        data.hsCodeNote is string && data.hsCodeNote.size() <= 120 &&
+        data.modelType in ['orchard_crate', 'grain_silo', 'botanical_pack', 'citrus_harvest'] &&
+        data.accentColor is string && data.accentColor.size() <= 20 &&
+        isSafeUrlOrPath(data.imageUrl) &&
+        data.featured is bool &&
+        data.status in ['published', 'draft'] &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMedia(data) {
+      return data.keys().hasAll(['title', 'mediaType', 'url', 'altText', 'category', 'createdAt', 'createdBy']) &&
+        data.keys().hasOnly(['title', 'mediaType', 'url', 'altText', 'category', 'createdAt', 'createdBy']) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        data.mediaType in ['image', 'video'] &&
+        isSafeUrlOrPath(data.url) && data.url.size() >= 4 &&
+        data.altText is string && data.altText.size() <= 240 &&
+        data.category is string && data.category.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.createdBy is string && data.createdBy.size() <= 128;
+    }
+
+    function isValidNews(data) {
+      return data.keys().hasAll(['slug', 'title', 'kind', 'excerpt', 'content', 'publishedDate', 'imageUrl', 'status', 'updatedAt']) &&
+        data.keys().hasOnly(['slug', 'title', 'kind', 'excerpt', 'content', 'publishedDate', 'imageUrl', 'status', 'updatedAt']) &&
+        data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 80 && data.slug.matches('^[a-z0-9\\-]+$') &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 180 &&
+        data.kind in ['news', 'press', 'event'] &&
+        data.excerpt is string && data.excerpt.size() <= 500 &&
+        data.content is string && data.content.size() <= 6000 &&
+        data.publishedDate is string && data.publishedDate.size() <= 40 &&
+        isSafeUrlOrPath(data.imageUrl) &&
+        data.status in ['published', 'draft'] &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidJob(data) {
+      return data.keys().hasAll(['title', 'department', 'locationNote', 'employmentType', 'summary', 'requirements', 'status', 'updatedAt']) &&
+        data.keys().hasOnly(['title', 'department', 'locationNote', 'employmentType', 'summary', 'requirements', 'status', 'updatedAt']) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        data.department is string && data.department.size() <= 80 &&
+        data.locationNote is string && data.locationNote.size() <= 120 &&
+        data.employmentType in ['Full-Time', 'Internship', 'Contract'] &&
+        data.summary is string && data.summary.size() <= 1200 &&
+        data.requirements is list && data.requirements.size() <= 15 &&
+        (data.requirements.size() == 0 || data.requirements[0] is string) &&
+        data.status in ['published', 'closed'] &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEnquiry(data) {
+      return data.keys().hasAll(['enquiryType', 'fullName', 'organization', 'email', 'phone', 'country', 'productInterest', 'message', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['enquiryType', 'fullName', 'organization', 'email', 'phone', 'country', 'productInterest', 'message', 'status', 'createdAt']) &&
+        data.enquiryType in ['general', 'export', 'supplier', 'farmer', 'newsletter'] &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        data.organization is string && data.organization.size() <= 160 &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 160 && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') &&
+        data.phone is string && data.phone.size() <= 40 &&
+        data.country is string && data.country.size() <= 80 &&
+        data.productInterest is string && data.productInterest.size() <= 160 &&
+        data.message is string && data.message.size() <= 2000 &&
+        data.status in ['new', 'reviewed', 'archived'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPartner(data) {
+      return data.keys().hasAll(['organizationName', 'partnerType', 'regionNote', 'contactName', 'contactEmail', 'status', 'notes', 'updatedAt']) &&
+        data.keys().hasOnly(['organizationName', 'partnerType', 'regionNote', 'contactName', 'contactEmail', 'status', 'notes', 'updatedAt']) &&
+        data.organizationName is string && data.organizationName.size() >= 2 && data.organizationName.size() <= 160 &&
+        data.partnerType in ['buyer', 'importer', 'supplier', 'farmer_group'] &&
+        data.regionNote is string && data.regionNote.size() <= 140 &&
+        data.contactName is string && data.contactName.size() <= 120 &&
+        data.contactEmail is string && data.contactEmail.size() <= 160 &&
+        data.status in ['active', 'prospect', 'inactive'] &&
+        data.notes is string && data.notes.size() <= 1500 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidApplication(data) {
+      return data.keys().hasAll(['jobId', 'jobTitle', 'applicantName', 'email', 'phone', 'experienceSummary', 'coverNote', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['jobId', 'jobTitle', 'applicantName', 'email', 'phone', 'experienceSummary', 'coverNote', 'status', 'createdAt']) &&
+        data.jobId is string && data.jobId.size() >= 1 && data.jobId.size() <= 128 &&
+        data.jobTitle is string && data.jobTitle.size() >= 2 && data.jobTitle.size() <= 140 &&
+        data.applicantName is string && data.applicantName.size() >= 2 && data.applicantName.size() <= 120 &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 160 && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') &&
+        data.phone is string && data.phone.size() <= 40 &&
+        data.experienceSummary is string && data.experienceSummary.size() <= 300 &&
+        data.coverNote is string && data.coverNote.size() <= 2500 &&
+        data.status in ['received', 'shortlisted', 'archived'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSeo(data) {
+      return data.keys().hasAll(['route', 'title', 'description', 'keywords', 'ogTitle', 'ogDescription', 'updatedAt']) &&
+        data.keys().hasOnly(['route', 'title', 'description', 'keywords', 'ogTitle', 'ogDescription', 'updatedAt']) &&
+        data.route is string && data.route.size() >= 1 && data.route.size() <= 100 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+        data.description is string && data.description.size() <= 320 &&
+        data.keywords is string && data.keywords.size() <= 300 &&
+        data.ogTitle is string && data.ogTitle.size() <= 120 &&
+        data.ogDescription is string && data.ogDescription.size() <= 320 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll(['siteName', 'tagline', 'whatsappNumber', 'contactEmail', 'exportEmail', 'headquartersNote', 'defaultLanguage', 'enable3DHero', 'updatedAt']) &&
+        data.keys().hasOnly(['siteName', 'tagline', 'whatsappNumber', 'contactEmail', 'exportEmail', 'headquartersNote', 'defaultLanguage', 'enable3DHero', 'updatedAt']) &&
+        data.siteName is string && data.siteName.size() >= 2 && data.siteName.size() <= 100 &&
+        data.tagline is string && data.tagline.size() <= 160 &&
+        data.whatsappNumber is string && data.whatsappNumber.size() <= 32 &&
+        data.contactEmail is string && data.contactEmail.size() <= 140 &&
+        data.exportEmail is string && data.exportEmail.size() <= 140 &&
+        data.headquartersNote is string && data.headquartersNote.size() <= 240 &&
+        data.defaultLanguage in ['en', 'hi', 'mr', 'es'] &&
+        data.enable3DHero is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserRole(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'active', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'active', 'updatedAt']) &&
+        data.uid == uid &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+        data.displayName is string && data.displayName.size() <= 120 &&
+        data.role in ['super_admin', 'editor', 'reviewer'] &&
+        data.active is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /pages/{pageId} {
+      allow get: if isValidId(pageId);
+      allow list: if true;
+      allow create, update: if isValidId(pageId) && isEditorOrAbove() && isValidPage(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if isValidId(pageId) && isSuperAdmin();
+    }
+
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if true;
+      allow create, update: if isValidId(categoryId) && isEditorOrAbove() && isValidCategory(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if isValidId(categoryId) && isEditorOrAbove();
+    }
+
+    match /products/{productId} {
+      allow get: if isValidId(productId) && (existing().status == 'published' || isEditorOrAbove());
+      allow list: if existing().status == 'published' || isEditorOrAbove();
+      allow create: if isValidId(productId) && isEditorOrAbove() && isValidProduct(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isValidId(productId) && isEditorOrAbove() && isValidProduct(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if isValidId(productId) && isEditorOrAbove();
+    }
+
+    match /media/{mediaId} {
+      allow get: if isValidId(mediaId);
+      allow list: if true;
+      allow create: if isValidId(mediaId) && isEditorOrAbove() && isValidMedia(incoming()) && incoming().createdAt == request.time;
+      allow update: if isValidId(mediaId) && isEditorOrAbove() && isValidMedia(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(mediaId) && isEditorOrAbove();
+    }
+
+    match /news/{newsId} {
+      allow get: if isValidId(newsId) && (existing().status == 'published' || isEditorOrAbove());
+      allow list: if existing().status == 'published' || isEditorOrAbove();
+      allow create, update: if isValidId(newsId) && isEditorOrAbove() && isValidNews(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if isValidId(newsId) && isEditorOrAbove();
+    }
+
+    match /jobs/{jobId} {
+      allow get: if isValidId(jobId) && (existing().status == 'published' || isEditorOrAbove());
+      allow list: if existing().status == 'published' || isEditorOrAbove();
+      allow create, update: if isValidId(jobId) && isEditorOrAbove() && isValidJob(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if isValidId(jobId) && isEditorOrAbove();
+    }
+
+    match /enquiries/{enquiryId} {
+      allow get: if isValidId(enquiryId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isValidId(enquiryId) && isValidEnquiry(incoming()) && incoming().status == 'new' && incoming().createdAt == request.time;
+      allow update: if isValidId(enquiryId) && isStaff() && isValidEnquiry(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(enquiryId) && isSuperAdmin();
+    }
+
+    match /partners/{partnerId} {
+      allow get: if isValidId(partnerId) && isStaff();
+      allow list: if isStaff();
+      allow create, update: if isValidId(partnerId) && isEditorOrAbove() && isValidPartner(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if isValidId(partnerId) && isSuperAdmin();
+    }
+
+    match /applications/{applicationId} {
+      allow get: if isValidId(applicationId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isValidId(applicationId) && isValidApplication(incoming()) && incoming().status == 'received' && incoming().createdAt == request.time;
+      allow update: if isValidId(applicationId) && isStaff() && isValidApplication(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(applicationId) && isSuperAdmin();
+    }
+
+    match /seo/{seoId} {
+      allow get: if isValidId(seoId);
+      allow list: if true;
+      allow create, update: if isValidId(seoId) && isEditorOrAbove() && isValidSeo(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if isValidId(seoId) && isSuperAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if true;
+      allow create, update: if isValidId(settingId) && isSuperAdmin() && isValidSettings(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /roles/{uid} {
+      allow get: if isValidId(uid) && ((isVerified() && request.auth.uid == uid) || isSuperAdmin());
+      allow list: if isSuperAdmin();
+      allow create, update: if isValidId(uid) && isSuperAdmin() && isValidUserRole(incoming(), uid) && incoming().updatedAt == request.time;
+      allow delete: if isValidId(uid) && isSuperAdmin() && uid != request.auth.uid;
+    }
+  }
+}

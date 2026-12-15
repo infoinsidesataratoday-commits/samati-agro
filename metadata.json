@@ -1,0 +1,6 @@
+{
+  "name": "Meridian Spatial — Interactive 3D Showcase",
+  "description": "An interactive 3D spatial engineering showcase featuring a real-time WebGL kinetic chronometer assembly, PBR material finishes, exploded geometry inspection, and architectural studio overview.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

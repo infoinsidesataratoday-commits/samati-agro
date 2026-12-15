@@ -1,0 +1,224 @@
+{
+  "entities": {
+    "PageContent": {
+      "title": "PageContent",
+      "description": "CMS-editable corporate page hero and narrative content",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-z0-9\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "subtitle": { "type": "string", "maxLength": 260 },
+        "heroDescription": { "type": "string", "maxLength": 800 },
+        "bodyText": { "type": "string", "maxLength": 8000 },
+        "highlights": { "type": "array", "description": "Up to 10 key highlight strings" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["slug", "title", "subtitle", "heroDescription", "bodyText", "highlights", "updatedAt", "updatedBy"]
+    },
+    "ProductCategory": {
+      "title": "ProductCategory",
+      "description": "Product catalog category definition",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-z0-9\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 500 },
+        "sortOrder": { "type": "number" },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "name", "description", "sortOrder", "imageUrl", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Samati Agro Group agricultural or processed food product",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-z0-9\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "categoryId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "categoryName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "shortDescription": { "type": "string", "maxLength": 400 },
+        "fullDescription": { "type": "string", "maxLength": 4000 },
+        "originNote": { "type": "string", "maxLength": 200 },
+        "packagingOptions": { "type": "array" },
+        "shelfLife": { "type": "string", "maxLength": 120 },
+        "hsCodeNote": { "type": "string", "maxLength": 120 },
+        "modelType": { "type": "string", "enum": ["orchard_crate", "grain_silo", "botanical_pack", "citrus_harvest"] },
+        "accentColor": { "type": "string", "maxLength": 20 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "featured": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["published", "draft"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "slug", "name", "categoryId", "categoryName", "shortDescription", "fullDescription",
+        "originNote", "packagingOptions", "shelfLife", "hsCodeNote", "modelType",
+        "accentColor", "imageUrl", "featured", "status", "updatedAt"
+      ]
+    },
+    "MediaAsset": {
+      "title": "MediaAsset",
+      "description": "Image or video library entry managed in CMS",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "mediaType": { "type": "string", "enum": ["image", "video"] },
+        "url": { "type": "string", "minLength": 4, "maxLength": 500 },
+        "altText": { "type": "string", "maxLength": 240 },
+        "category": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["title", "mediaType", "url", "altText", "category", "createdAt", "createdBy"]
+    },
+    "NewsItem": {
+      "title": "NewsItem",
+      "description": "Corporate news, press release, or event",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-z0-9\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "kind": { "type": "string", "enum": ["news", "press", "event"] },
+        "excerpt": { "type": "string", "maxLength": 500 },
+        "content": { "type": "string", "maxLength": 6000 },
+        "publishedDate": { "type": "string", "maxLength": 40 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["published", "draft"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "title", "kind", "excerpt", "content", "publishedDate", "imageUrl", "status", "updatedAt"]
+    },
+    "JobListing": {
+      "title": "JobListing",
+      "description": "Open position or internship",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "department": { "type": "string", "maxLength": 80 },
+        "locationNote": { "type": "string", "maxLength": 120 },
+        "employmentType": { "type": "string", "enum": ["Full-Time", "Internship", "Contract"] },
+        "summary": { "type": "string", "maxLength": 1200 },
+        "requirements": { "type": "array" },
+        "status": { "type": "string", "enum": ["published", "closed"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "department", "locationNote", "employmentType", "summary", "requirements", "status", "updatedAt"]
+    },
+    "Enquiry": {
+      "title": "Enquiry",
+      "description": "Public general, export, supplier, farmer, or newsletter submission",
+      "type": "object",
+      "properties": {
+        "enquiryType": { "type": "string", "enum": ["general", "export", "supplier", "farmer", "newsletter"] },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "organization": { "type": "string", "maxLength": 160 },
+        "email": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "country": { "type": "string", "maxLength": 80 },
+        "productInterest": { "type": "string", "maxLength": 160 },
+        "message": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["new", "reviewed", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["enquiryType", "fullName", "organization", "email", "phone", "country", "productInterest", "message", "status", "createdAt"]
+    },
+    "PartnerRecord": {
+      "title": "PartnerRecord",
+      "description": "Domestic/international buyer, supplier, or farmer group record",
+      "type": "object",
+      "properties": {
+        "organizationName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "partnerType": { "type": "string", "enum": ["buyer", "importer", "supplier", "farmer_group"] },
+        "regionNote": { "type": "string", "maxLength": 140 },
+        "contactName": { "type": "string", "maxLength": 120 },
+        "contactEmail": { "type": "string", "maxLength": 160 },
+        "status": { "type": "string", "enum": ["active", "prospect", "inactive"] },
+        "notes": { "type": "string", "maxLength": 1500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["organizationName", "partnerType", "regionNote", "contactName", "contactEmail", "status", "notes", "updatedAt"]
+    },
+    "CareerApplication": {
+      "title": "CareerApplication",
+      "description": "Job or internship application submitted by a candidate",
+      "type": "object",
+      "properties": {
+        "jobId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "jobTitle": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "applicantName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "experienceSummary": { "type": "string", "maxLength": 300 },
+        "coverNote": { "type": "string", "maxLength": 2500 },
+        "status": { "type": "string", "enum": ["received", "shortlisted", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["jobId", "jobTitle", "applicantName", "email", "phone", "experienceSummary", "coverNote", "status", "createdAt"]
+    },
+    "SeoConfig": {
+      "title": "SeoConfig",
+      "description": "Per-route SEO metadata managed in CMS",
+      "type": "object",
+      "properties": {
+        "route": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 320 },
+        "keywords": { "type": "string", "maxLength": 300 },
+        "ogTitle": { "type": "string", "maxLength": 120 },
+        "ogDescription": { "type": "string", "maxLength": 320 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["route", "title", "description", "keywords", "ogTitle", "ogDescription", "updatedAt"]
+    },
+    "WebsiteSettings": {
+      "title": "WebsiteSettings",
+      "description": "Global site configuration and configurable contact channels",
+      "type": "object",
+      "properties": {
+        "siteName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "tagline": { "type": "string", "maxLength": 160 },
+        "whatsappNumber": { "type": "string", "maxLength": 32 },
+        "contactEmail": { "type": "string", "maxLength": 140 },
+        "exportEmail": { "type": "string", "maxLength": 140 },
+        "headquartersNote": { "type": "string", "maxLength": 240 },
+        "defaultLanguage": { "type": "string", "enum": ["en", "hi", "mr", "es"] },
+        "enable3DHero": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "siteName", "tagline", "whatsappNumber", "contactEmail",
+        "exportEmail", "headquartersNote", "defaultLanguage", "enable3DHero", "updatedAt"
+      ]
+    },
+    "UserRole": {
+      "title": "UserRole",
+      "description": "Admin CMS RBAC role assignment",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["super_admin", "editor", "reviewer"] },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "active", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/pages/{pageId}": { "schema": { "$ref": "#/entities/PageContent" }, "description": "Editable corporate pages" },
+    "/categories/{categoryId}": { "schema": { "$ref": "#/entities/ProductCategory" }, "description": "Product categories" },
+    "/products/{productId}": { "schema": { "$ref": "#/entities/Product" }, "description": "Products catalog" },
+    "/media/{mediaId}": { "schema": { "$ref": "#/entities/MediaAsset" }, "description": "Media library assets" },
+    "/news/{newsId}": { "schema": { "$ref": "#/entities/NewsItem" }, "description": "News, press releases, events" },
+    "/jobs/{jobId}": { "schema": { "$ref": "#/entities/JobListing" }, "description": "Job openings and internships" },
+    "/enquiries/{enquiryId}": { "schema": { "$ref": "#/entities/Enquiry" }, "description": "Inbound public enquiries and registrations" },
+    "/partners/{partnerId}": { "schema": { "$ref": "#/entities/PartnerRecord" }, "description": "Customers, importers, and farmer partners" },
+    "/applications/{applicationId}": { "schema": { "$ref": "#/entities/CareerApplication" }, "description": "Career job applications" },
+    "/seo/{seoId}": { "schema": { "$ref": "#/entities/SeoConfig" }, "description": "Route SEO metadata" },
+    "/settings/{settingId}": { "schema": { "$ref": "#/entities/WebsiteSettings" }, "description": "Global site settings" },
+    "/roles/{uid}": { "schema": { "$ref": "#/entities/UserRole" }, "description": "Admin CMS role assignments" }
+  }
+}
